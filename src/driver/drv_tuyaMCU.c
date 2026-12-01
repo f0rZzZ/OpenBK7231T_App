@@ -27,6 +27,7 @@ https://developer.tuya.com/en/docs/iot/tuyacloudlowpoweruniversalserialaccesspro
 #include <time.h>
 #include "drv_deviceclock.h"
 #include "../rgb2hsv.h"
+#include "../cmnds/cmd_public.h"
 
 
 #define TUYA_CMD_HEARTBEAT     0x00
@@ -392,20 +393,26 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 	}
 	// skip garbage data (should not happen)
 	while (cs > 0) {
-		// >>> LSC Aurora (XH-RGBW 1.7) <<<
+		// >>> LSC Aurora (XH-RGBW_1.7) <<<
 		if (cs >= 5) {
-			static uint8_t s_lastAuroraFrame[5] = {0};
-			uint8_t f0 = UART_GetByte(0);
-			uint8_t f1 = UART_GetByte(1);
-			uint8_t f2 = UART_GetByte(2);
-			uint8_t f3 = UART_GetByte(3);
-			uint8_t f4 = UART_GetByte(4);
+			static byte s_lastAuroraFrame[5] = {0, 0, 0, 0, 0};
+			byte f0 = UART_GetByte(0);
+			byte f1 = UART_GetByte(1);
+			byte f2 = UART_GetByte(2);
+			byte f3 = UART_GetByte(3);
+			byte f4 = UART_GetByte(4);
+			char evCmd[24];
 
-			// 1. Touch btn: [TOUCH_CNT] [CHK] [LAST_IR_CNT] 0xFF [BTN_ID]
-			if (f3 == 0xFF && f1 == (uint8_t)(f0 + f2 + f4 - 1)) {
-				uint8_t cur[5] = {f0, f1, f2, f3, f4};
-				if (memcmp(cur, s_lastAuroraFrame, 5) != 0) {
-					memcpy(s_lastAuroraFrame, cur, 5);
+			// 1. Touch buttons: [TOUCH_CNT] [CHK] [LAST_IR_CNT] 0xFF [BTN_ID]
+			if (f3 == 0xFF && f1 == (byte)(f0 + f2 + f4 - 1)) {
+				if (s_lastAuroraFrame[0] != f0 || s_lastAuroraFrame[1] != f1 ||
+					s_lastAuroraFrame[2] != f2 || s_lastAuroraFrame[3] != f3 ||
+					s_lastAuroraFrame[4] != f4) {
+					s_lastAuroraFrame[0] = f0;
+					s_lastAuroraFrame[1] = f1;
+					s_lastAuroraFrame[2] = f2;
+					s_lastAuroraFrame[3] = f3;
+					s_lastAuroraFrame[4] = f4;
 					if (f4 == 0x02) {
 						CMD_ExecuteCommand("event Touch_Power", 0);
 					} else if (f4 == 0x01) {
@@ -417,12 +424,16 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 				continue;
 			}
 
-			// 2. IR: [LAST_TOUCH_CNT] [CMD] [IR_CNT] [CHK] 0xFF
-			if (f4 == 0xFF && f3 == (uint8_t)(1 - f0 + f1 - f2)) {
-				uint8_t cur[5] = {f0, f1, f2, f3, f4};
-				if (memcmp(cur, s_lastAuroraFrame, 5) != 0) {
-					memcpy(s_lastAuroraFrame, cur, 5);
-					char evCmd[24];
+			// 2. IR remote: [LAST_TOUCH_CNT] [CMD] [IR_CNT] [CHK] 0xFF
+			if (f4 == 0xFF && f3 == (byte)(1 - f0 + f1 - f2)) {
+				if (s_lastAuroraFrame[0] != f0 || s_lastAuroraFrame[1] != f1 ||
+					s_lastAuroraFrame[2] != f2 || s_lastAuroraFrame[3] != f3 ||
+					s_lastAuroraFrame[4] != f4) {
+					s_lastAuroraFrame[0] = f0;
+					s_lastAuroraFrame[1] = f1;
+					s_lastAuroraFrame[2] = f2;
+					s_lastAuroraFrame[3] = f3;
+					s_lastAuroraFrame[4] = f4;
 					snprintf(evCmd, sizeof(evCmd), "event IR_%02X", f1);
 					CMD_ExecuteCommand(evCmd, 0);
 				}
