@@ -387,11 +387,64 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 
 	cs = UART_GetDataSize();
 
-	if (cs < MIN_TUYAMCU_PACKET_SIZE) {
+	if (cs < 5) {
 		return 0;
 	}
 	// skip garbage data (should not happen)
 	while (cs > 0) {
+		// >>> LSC Aurora (XH-RGBW_1.7) <<<
+		if (cs >= 5) {
+			static uint8_t s_lastAuroraFrame[5] = {0};
+			uint8_t f0 = UART_GetByte(0);
+			uint8_t f1 = UART_GetByte(1);
+			uint8_t f2 = UART_GetByte(2);
+			uint8_t f3 = UART_GetByte(3);
+			uint8_t f4 = UART_GetByte(4);
+
+			// 1. Touch btn: [TOUCH_CNT] [CHK] [LAST_IR_CNT] 0xFF [BTN_ID]
+			if (f3 == 0xFF && f1 == (uint8_t)(f0 + f2 + f4 - 1)) {
+				uint8_t cur[5] = {f0, f1, f2, f3, f4};
+				if (memcmp(cur, s_lastAuroraFrame, 5) != 0) {
+					memcpy(s_lastAuroraFrame, cur, 5);
+					if (f4 == 0x02) {
+						CMD_ExecuteCommand("event Touch_Power", 0);
+					} else if (f4 == 0x01) {
+						CMD_ExecuteCommand("event Touch_Mode", 0);
+					}
+				}
+				UART_ConsumeBytes(5);
+				cs -= 5;
+				continue;
+			}
+
+			// 2. IR: [LAST_TOUCH_CNT] [CMD] [IR_CNT] [CHK] 0xFF
+			if (f4 == 0xFF && f3 == (uint8_t)(1 - f0 + f1 - f2)) {
+				uint8_t cur[5] = {f0, f1, f2, f3, f4};
+				if (memcmp(cur, s_lastAuroraFrame, 5) != 0) {
+					memcpy(s_lastAuroraFrame, cur, 5);
+					char evCmd[24];
+					snprintf(evCmd, sizeof(evCmd), "event IR_%02X", f1);
+					CMD_ExecuteCommand(evCmd, 0);
+				}
+				UART_ConsumeBytes(5);
+				cs -= 5;
+				continue;
+			}
+		}
+		a = UART_GetByte(0);
+		if (a != 0x55) {
+			UART_ConsumeBytes(1);
+			if (c_garbage_consumed + 2 < sizeof(printfSkipDebug)) {
+				snprintf(buffer2, sizeof(buffer2), "%02X ", a);
+				strcat_safe(printfSkipDebug, buffer2, sizeof(printfSkipDebug));
+			}
+			c_garbage_consumed++;
+			cs--;
+		}
+		else {
+			break;
+		}
+	}
 		a = UART_GetByte(0);
 		b = UART_GetByte(1);
 		if (a != 0x55 || b != 0xAA) {
