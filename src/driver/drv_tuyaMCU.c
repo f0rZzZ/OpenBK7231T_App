@@ -414,9 +414,9 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 					s_lastAuroraFrame[3] = f3;
 					s_lastAuroraFrame[4] = f4;
 					if (f4 == 0x02) {
-						CMD_ExecuteCommand("fireEvent Touch_Power", 0);
+						CMD_ExecuteCommand("Touch_Power", 0);
 					} else if (f4 == 0x01) {
-						CMD_ExecuteCommand("fireEvent Touch_Mode", 0);
+						CMD_ExecuteCommand("Touch_Mode", 0);
 					}
 				}
 				UART_ConsumeBytes(5);
@@ -434,7 +434,7 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 					s_lastAuroraFrame[2] = f2;
 					s_lastAuroraFrame[3] = f3;
 					s_lastAuroraFrame[4] = f4;
-					snprintf(evCmd, sizeof(evCmd), "fireEvent IR_%02X", f1);
+					snprintf(evCmd, sizeof(evCmd), "IR_%02X", f1);
 					CMD_ExecuteCommand(evCmd, 0);
 				}
 				UART_ConsumeBytes(5);
