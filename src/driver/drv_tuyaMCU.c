@@ -392,7 +392,7 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 	}
 	// skip garbage data (should not happen)
 	while (cs > 0) {
-		// >>> LSC Aurora (XH-RGBW_1.7) <<<
+		// >>> LSC Aurora (XH-RGBW 1.7) <<<
 		if (cs >= 5) {
 			static uint8_t s_lastAuroraFrame[5] = {0};
 			uint8_t f0 = UART_GetByte(0);
