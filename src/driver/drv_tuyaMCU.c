@@ -434,7 +434,7 @@ int UART_TryToGetNextTuyaPacket(byte* out, int maxSize) {
 					s_lastAuroraFrame[2] = f2;
 					s_lastAuroraFrame[3] = f3;
 					s_lastAuroraFrame[4] = f4;
-					snprintf(evCmd, sizeof(evCmd), "IR_%02X", f2);
+					snprintf(evCmd, sizeof(evCmd), "IR_%02X", f1);
 					CMD_ExecuteCommand(evCmd, 0);
 				}
 				UART_ConsumeBytes(5);
